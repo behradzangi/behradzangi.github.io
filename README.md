@@ -20,3 +20,9 @@ The FX dashboard uses daily reference data (not live market trading prices). The
 ## V31: Refined globe
 
 The hero illustration is now an interactive geographic globe with subtle land-map dots, limited decorative international data routes, atmospheric glow, and reduced visual noise. Drag horizontally to rotate. Respects the Reduce Motion system preference and the website's motion toggle. Land shapes come from the Natural Earth public-domain low-resolution dataset; route lines are decorative and are not statements about professional clients or operations.
+
+
+## V32 — Career Orbit
+Interactive navigation around the globe: About, Career, Expertise, Opportunities and Contact. On narrow screens the orbit becomes a two-column grid; all links work without JavaScript. Choosing a collaboration topic prepares a bilingual email via the visitor's default email app. No data are submitted to a server. Visual motion respects reduced-motion settings. Base: Clarity V31.
+
+Deploy: upload the *contents* of this package into the root of your GitHub Pages repository. CSS/JS are versioned to avoid stale-cache conflicts. If the repository contains superseded files, remove those manually after confirming deployment.
