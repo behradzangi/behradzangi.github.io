@@ -1,153 +1,47 @@
-(()=>{'use strict';
-const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const menu=$('.menu-toggle'),nav=$('#nav'),header=$('.site-header'),progress=$('.scroll-progress');
-menu?.addEventListener('click',()=>{const isOpen=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(isOpen))});
-$$('a',nav).forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu?.setAttribute('aria-expanded','false')}));
-$('#year').textContent=String(new Date().getFullYear());
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const typed=$('#typewriter'),words=['Economic Analysis','Business Consulting','International Trade','Automotive Business'];
-if(!reduced&&typed){let wi=0,i=words[0].length,back=false,handle;function type(){const word=words[wi];typed.textContent=word.slice(0,i);let delay=back?45:85;if(!back&&i===word.length){back=true;delay=1850}else if(back&&i===0){back=false;wi=(wi+1)%words.length;delay=320}else i+=back?-1:1;handle=setTimeout(type,delay)}handle=setTimeout(type,1800);window.addEventListener('pagehide',()=>clearTimeout(handle),{once:true})}
-// Small shared scroll loop: progress, active section and the career timeline.
-let scrollScheduled=false;function onScroll(){if(scrollScheduled)return;scrollScheduled=true;requestAnimationFrame(()=>{scrollScheduled=false;const y=window.scrollY,doc=document.documentElement,max=Math.max(1,doc.scrollHeight-innerHeight);if(progress)progress.style.transform=`scaleX(${Math.min(1,y/max)})`;header?.classList.toggle('is-scrolled',y>22);const career=$('.experience-list');if(career){const rect=career.getBoundingClientRect();const p=Math.max(0,Math.min(1,(innerHeight*.75-rect.top)/(rect.height+innerHeight*.3)));career.style.setProperty('--timeline-progress',p.toFixed(3))}})}
-window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',onScroll,{passive:true});onScroll();
-if(reduced)return;
-// Reveal content in natural document order; controls remain keyboard accessible.
-const targets=$$('.section-head,.about-layout>*,.section-title-row>*,.experience-row,.expertise-item,.education-layout>*,.education-item,.thesis,.impact-band,.advisory-rows article,.advisory-link,.skills-columns>*,.insights-feature,.insight-topics>*,.insights-bottom,.contact-inner>*,.interests-strip');
-if('IntersectionObserver' in window){document.documentElement.classList.add('motion-ready');targets.forEach((el,i)=>{el.classList.add('reveal');const siblings=el.parentElement?.children;const local=siblings?[...siblings].indexOf(el):0;el.style.setProperty('--stagger',Math.min(local,4)*85+'ms')});const io=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){entry.target.classList.add('in-view');io.unobserve(entry.target)}}},{threshold:.09,rootMargin:'0px 0px -28px 0px'});targets.forEach(el=>io.observe(el));window.addEventListener('pagehide',()=>io.disconnect(),{once:true})}
-// Activate nav link while browsing content.
-if('IntersectionObserver' in window){const links=$$('.nav a');const sectionIds=links.map(a=>a.getAttribute('href')).filter(h=>h?.startsWith('#'));const ni=new IntersectionObserver(entries=>{entries.filter(e=>e.isIntersecting).forEach(e=>links.forEach(a=>a.getAttribute('href')==='#'+e.target.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current')))},{rootMargin:'-30% 0px -60% 0px'});sectionIds.forEach(id=>{const el=$(id);if(el)ni.observe(el)})}
-// Count up verified career metric once in viewport.
-const metric=$('[data-count]');if(metric&&'IntersectionObserver' in window){const countIO=new IntersectionObserver(entries=>{if(!entries[0].isIntersecting)return;countIO.disconnect();const value=+metric.dataset.count,start=performance.now(),duration=1400;function count(now){const t=Math.min(1,(now-start)/duration),e=1-Math.pow(1-t,3);metric.innerHTML=Math.round(value*e).toLocaleString('en-US')+'<span>+</span>';if(t<1)requestAnimationFrame(count)}requestAnimationFrame(count)},{threshold:.4});countIO.observe(metric)}
-// Pointer-responsive orbital depth: desktop only; never required for functionality.
-const fine=matchMedia('(hover: hover) and (pointer: fine)').matches,art=$('.hero-art');if(fine&&art){let mx=0,my=0,ax=0,ay=0,raf=0;art.addEventListener('pointermove',e=>{const r=art.getBoundingClientRect();mx=(e.clientX-r.left-r.width/2)/r.width;my=(e.clientY-r.top-r.height/2)/r.height;if(!raf)raf=requestAnimationFrame(move)},{passive:true});function move(){raf=0;ax+=(mx-ax)*.18;ay+=(my-ay)*.18;art.style.setProperty('--mouse-x',(ax*30).toFixed(1)+'px');art.style.setProperty('--mouse-y',(ay*30).toFixed(1)+'px')}art.addEventListener('pointerleave',()=>{mx=my=0;if(!raf)raf=requestAnimationFrame(move)})}
-// Keep 3D motion extremely subtle; omit on low-powered/mobile devices.
-if(fine){$$('[data-tilt]').filter(el=>!el.classList.contains('hero-art')).forEach(el=>{let raf=0;el.addEventListener('pointermove',ev=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const r=el.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width-.5,y=(ev.clientY-r.top)/r.height-.5;el.style.setProperty('--tilt-x',(-y*1.3).toFixed(2)+'deg');el.style.setProperty('--tilt-y',(x*1.3).toFixed(2)+'deg')})},{passive:true});el.addEventListener('pointerleave',()=>{el.style.setProperty('--tilt-x','0deg');el.style.setProperty('--tilt-y','0deg')})})}
-// V18: Perspective-projected 3D data field, without Three.js or external dependencies.
-// The virtual camera responds to pointer movement; nodes live in 3D space.
-const canvas=$('#particles'),ctx=canvas?.getContext('2d',{alpha:true});if(!ctx)return;
-let width=0,height=0,dpr=1,nodes=[],edges=[],raf=0,active=true,last=0;
-const pointer={x:.5,y:.5,tx:.5,ty:.5,inside:false,px:-1000,py:-1000};
-const isSmall=matchMedia('(max-width: 720px)').matches;
-const motionBudget=isSmall?44:105;
-const depth=880,viewAngle=620;
-function makeNodes(){
-  nodes=Array.from({length:motionBudget},(_,i)=>({
-    x:(Math.random()-.5)*width*1.7,
-    y:(Math.random()-.5)*height*1.7,
-    z:(Math.random()-.5)*depth,
-    r:Math.random()*1.35+.65,
-    phase:Math.random()*6.283,
-    speed:.35+Math.random()*.65,
-    layer:i%4
-  }));
-  // Precompute a sparse graph using proximity in 3D; avoids O(n²) each frame.
-  edges=[];
-  const near= isSmall?190:230;
-  for(let i=0;i<nodes.length;i++){
-    let neighbors=[];
-    for(let j=i+1;j<nodes.length;j++){
-      const a=nodes[i],b=nodes[j];
-      const d=Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.65);
-      if(d<near)neighbors.push([j,d]);
-    }
-    neighbors.sort((a,b)=>a[1]-b[1]);
-    neighbors.slice(0,3).forEach(([j])=>edges.push([i,j]));
-  }
+(() => {
+'use strict';
+const tr = {
+ en: {
+ brandName:'BEHRAD ZANGI',firstName:'Behrad',lastName:'Zangi',navCases:'Cases',lastUpdated:'Updated 5 December 2026',navAbout:'About',navExperience:'Experience',navExpertise:'Expertise',navInsights:'Insights',navIntelligence:'Intelligence',navConnect:"Let's connect",eyebrow:'ECONOMICS · BUSINESS · GLOBAL TRADE',heroPre:"Hello, I'm",rolePrefix:'Working across',heroLead:'Connecting economic thinking with business strategy and the practical realities of international trade.',exploreExperience:'Explore experience',viewResume:'View résumé',yearsExperience:'years of experience',since2024:'Since 2024',orbitOne:'ECONOMIC ANALYSIS',orbitTwo:'BUSINESS ADVISORY',orbitThree:'INTERNATIONAL TRADE',orbitFour:'AUTOMOTIVE BUSINESS',visualCaption:'GLOBAL THINKING · REAL-WORLD EXECUTION',aboutKicker:'PROFILE',aboutTitle:'Between economic insight and commercial execution.',aboutP1:'An Economics graduate with an MSc in Economics & E-Commerce from Allameh Tabataba’i University (2024–2026), working at the intersection of economics, global markets and business operations.',aboutP2:'As a Senior International Trade Specialist at Pishgam Khodro, my work encompasses automotive imports, regulatory approvals, international partners, documentation and logistics.',aboutP3:'I’m interested in how monetary policy, market developments and trade regulations translate into decisions businesses actually make.',readProfile:'Full professional profile',experienceKicker:'CAREER',experienceTitle:'Experience that moves business forward.',experienceIntro:'Selected roles across automotive imports and international trade. Select a role for details.',present:'Present',job1:'Senior International Trade Specialist',job1Desc:'Coordinating CBU vehicle imports, international supplier communication, licensing, regulatory documentation, order registration and logistics.',job2:'International Trade Specialist',job2Desc:'Supporting customs guarantees, import registration, vehicle sales permits and commercial communication with overseas partners.',job3:'International Trade Specialist',job3Desc:'Handling letters of credit, sourcing, insurance, import paperwork, international correspondence and coordination with Chinese partners.',job4:'International Trade Consultant · Part-time',job4Desc:'Advisory support related to CBU imports, import licenses and communications with international partners.',impactCopy:'Toyota and BYD vehicles covered by sales permits obtained in 2026.',exploreCases:'Explore selected work',expertiseKicker:'AREAS OF FOCUS',expertiseTitle:'Four disciplines. One perspective.',expertiseIntro:'A combination of analytical skills and hands-on business experience.',expertise1:'Economic Analysis',expertise1Text:'Macroeconomics, market developments, policy and the business implications of changing conditions.',expertise2:'Business Advisory',expertise2Text:'Market assessment, commercial opportunities, business planning and cross-border decision support.',expertise3:'International Trade',expertise3Text:'Supplier coordination, import compliance, documentation and international commercial operations.',expertise4:'Automotive Business',expertise4Text:'CBU imports, industry regulations, logistics, licensing and international automotive markets.',insightsKicker:'PERSPECTIVES',insightsTitle:'Ideas beyond the résumé.',insightsIntro:'Short analytical perspectives on the forces shaping business and global markets.',readInsights:'Explore insights ↗',insightCategory:'ECONOMIC PERSPECTIVES',featuredInsight:'From monetary policy to market decisions.',featuredDesc:'Understanding the channels through which economic changes affect real-world business.',intelligenceKicker:'ECONOMIC INTELLIGENCE',intelTitle:'Signals from global markets.',intelIntro:'Explore dated reference exchange rates and a historical EUR/USD chart. Actual values load from an external data source—never simulated quotes.',openIntelligence:'Open intelligence dashboard',referenceRates:'REFERENCE RATES',awaitingData:'Fetching reference data…',educationKicker:'EDUCATION',educationTitle:'An academic foundation in economics.',university:'Allameh Tabataba’i University',bachelor:'BSc in Economics',academicTalent:'Outstanding Academic Talent',contactKicker:"LET'S CONNECT",contactTitle:'The next opportunity starts with a conversation.',contactText:'Open to discussions with economists, business professionals, researchers and potential collaborators.',sendEmail:'Send an email',footerNote:'ECONOMICS · BUSINESS ADVISORY · INTERNATIONAL TRADE',backTop:'BACK TO TOP ↑',guideButton:'Portfolio guide',guideTitle:'Portfolio guide',guideHello:'Explore key information about my work and experience.',guideQ1:'What is your experience?',guideQ2:'What are your focus areas?',guideQ3:'How can I connect?',guideA1:'Since 2024, Behrad has worked in international trade, vehicle imports and business-related consulting. He is currently a Senior International Trade Specialist at Pishgam Khodro.',guideA2:'Economic analysis, business advisory, international trade and the automotive industry.',guideA3:'Reach out by email at behradzangi80@gmail.com or connect on LinkedIn: linkedin.com/in/behradzangi.',
+ pageCases:'Selected work & case studies.',pageCasesIntro:'A closer look at documented responsibilities, cross-border commercial work and a selected professional achievement.',case1Kicker:'AUTOMOTIVE COMMERCIAL LICENSING',case1Title:'Sales permits for Toyota & BYD vehicles',case1Text:'In 2026, contributed to commercial permitting activities and obtained sales permits covering more than 1,500 Toyota and BYD vehicles.',case2Kicker:'INTERNATIONAL TRADE OPERATIONS',case2Title:'Import processes and documentation',case2Text:'Coordinated import documentation, commercial registration, banking paperwork, guarantees, customs processes and international supplier correspondence.',case3Kicker:'CBU IMPORT CONSULTING',case3Title:'Supporting cross-border automotive business',case3Text:'Provided part-time advisory support for CBU import processes, import permits and communication with international partners.',
+ pageInsights:'Perspectives & analysis.',pageInsightsIntro:'Original short-form notes for this website, reflecting professional interests rather than peer-reviewed publications.',articleDate:'5 December 2026',readTime1:'3 min read',readTime2:'3 min read',readTime3:'2 min read',article1Title:'How monetary policy reaches business decisions',article1Text:'Interest rates affect borrowing costs, demand expectations and investment plans. Their impact on international business is often indirect: financing terms shift, exchange-rate expectations evolve and firms revise inventories and pricing. A useful business analysis looks beyond the headline policy rate to the channels that matter for each sector.',article2Title:'Trade regulations as a strategic variable',article2Text:'Import rules can determine lead times, costs and even which products reach a market. Companies need to incorporate licensing, customs, foreign-exchange arrangements and operational uncertainty into commercial planning. Regulatory awareness is part of strategy—not just compliance.',article3Title:'What shapes automotive import economics?',article3Text:'Vehicle import decisions connect currency movements, transport costs, distribution capacity, approvals and local demand. A headline international price rarely tells the full story. The commercially relevant figure is the landed cost alongside the time and risk required to get a vehicle to market.',articleNote:'These are original website notes, not published academic research or reposts of LinkedIn articles.',
+ pageIntelligence:'Economic intelligence.',pageIntelligenceIntro:'A concise workspace for reference foreign-exchange data. Values are dated, sourced, and are not intraday trading quotes.',referenceInfo:'Daily reference rates · Source: Frankfurter · Based on ECB reference data where applicable',dataLoading:'Retrieving data…',dataUnavailable:'Live data is currently unavailable. Try again later.',dataLatest:'Reference date',range1:'1 month',range3:'3 months',range6:'6 months',retry:'Retry',converter:'Currency converter',convertResult:'Calculated conversion',chartTitle:'EUR / USD — historical reference rate',chartSource:'Source: Frankfurter. Daily reference exchange rates; weekends and market holidays may be omitted.',missingData:'No reference data available for this period.',
+ pageResume:'Professional résumé.',pageResumeIntro:'Economics · Business advisory · International trade',printResume:'Print / Save PDF',resumeSummary:'Professional profile',resumeProfile:'Economics graduate with an MSc in Economics & E-Commerce from Allameh Tabataba’i University (2024–2026). Professional experience in international trade and automotive imports since 2024, with interests in market analysis, economic policy and business strategy.',resumeExperience:'Professional experience',resumeEducation:'Education',resumeTools:'Skills & tools',resumeLanguages:'Languages',resumeHonors:'Selected achievement',resumeAchievement:'Obtained sales permits covering more than 1,500 Toyota and BYD vehicles in 2026.',resumeLang:'Persian (native), English (advanced), German (intermediate)',resumeSkills:'International trade · Import documentation · Business correspondence · Market analysis · Microsoft Excel · Python · MATLAB · EViews · Stata',resumeJob1:'Senior International Trade Specialist — Pishgam Khodro Kheiri (Sep 2026–present)',resumeJob2:'International Trade Specialist — Pishtaz Khodro Jonoub (May–Sep 2026)',resumeJob3:'International Trade Specialist — Partian Sanat Bam (May 2024–May 2026)',resumeJob4:'International Trade Consultant, part-time — Khodrosazan Rayen (Oct 2025–Apr 2026)',resumeDegree1:'MSc in Economics & E-Commerce — Allameh Tabataba’i University (2024–2026)',resumeDegree2:'BSc in Economics — Allameh Tabataba’i University (2020–2024)'
+ },
+ fa: {
+ brandName:'بهراد زنگی',firstName:'بهراد',lastName:'زنگی',navCases:'نمونه‌کارها',lastUpdated:'به‌روزرسانی: ۱۴ آذر ۱۴۰۵',navAbout:'درباره من',navExperience:'سوابق',navExpertise:'تخصص‌ها',navInsights:'دیدگاه‌ها',navIntelligence:'تحلیل بازار',navConnect:'ارتباط با من',eyebrow:'اقتصاد · کسب‌وکار · تجارت جهانی',heroPre:'سلام، من',rolePrefix:'فعال در حوزه',heroLead:'پیوند تحلیل اقتصادی با استراتژی کسب‌وکار و واقعیت‌های اجرایی تجارت بین‌الملل.',exploreExperience:'مشاهده سوابق',viewResume:'مشاهده رزومه',yearsExperience:'سال سابقه حرفه‌ای',since2024:'از سال ۲۰۲۴',orbitOne:'تحلیل اقتصادی',orbitTwo:'مشاوره کسب‌وکار',orbitThree:'تجارت بین‌الملل',orbitFour:'کسب‌وکار خودرو',visualCaption:'نگاه جهانی · اجرای کاربردی',aboutKicker:'معرفی',aboutTitle:'از بینش اقتصادی تا اجرای تجاری.',aboutP1:'فارغ‌التحصیل اقتصاد و دارای مدرک MSc in Economics & E-Commerce از دانشگاه علامه طباطبایی (۲۰۲۴ تا ۲۰۲۶)، با تمرکز بر پیوند اقتصاد، بازارهای جهانی و عملیات کسب‌وکار.',aboutP2:'در جایگاه کارشناس ارشد بازرگانی بین‌الملل در پیشگام خودرو، در حوزه واردات خودرو، اخذ مجوزها، همکاری با شرکای خارجی، مستندات و لجستیک فعالیت دارم.',aboutP3:'به تأثیر سیاست پولی، تحولات بازار و مقررات تجاری بر تصمیم‌های واقعی کسب‌وکار علاقه‌مندم.',readProfile:'مشاهده معرفی کامل',experienceKicker:'مسیر شغلی',experienceTitle:'تجربه‌ای در مسیر پیشبرد کسب‌وکار.',experienceIntro:'موقعیت‌های منتخب در واردات خودرو و تجارت بین‌الملل؛ برای جزئیات روی هر مورد بزنید.',present:'اکنون',job1:'کارشناس ارشد بازرگانی بین‌الملل',job1Desc:'هماهنگی واردات خودرو به‌صورت CBU، ارتباط با تأمین‌کنندگان خارجی، اخذ مجوزها، مستندات قانونی، ثبت سفارش و لجستیک.',job2:'کارشناس بازرگانی بین‌الملل',job2Desc:'پیگیری تعهدات گمرکی، ثبت سفارش، مجوز فروش خودرو و مکاتبات تجاری با شرکای خارجی.',job3:'کارشناس بازرگانی بین‌الملل',job3Desc:'انجام امور اعتبار اسنادی، منبع‌یابی، بیمه، اسناد واردات، مکاتبات بین‌المللی و هماهنگی با طرف‌های چینی.',job4:'مشاور بازرگانی بین‌الملل · پاره‌وقت',job4Desc:'ارائه مشاوره درباره واردات CBU، مجوزهای واردات و ارتباط با شرکای تجاری خارجی.',impactCopy:'خودروی تویوتا و BYD که در سال ۲۰۲۶ مجوز فروش برای آن‌ها دریافت شده است.',exploreCases:'مشاهده فعالیت‌های منتخب',expertiseKicker:'حوزه‌های فعالیت',expertiseTitle:'چهار حوزه، یک نگاه منسجم.',expertiseIntro:'ترکیبی از توانمندی تحلیلی و تجربه عملی کسب‌وکار.',expertise1:'تحلیل اقتصادی',expertise1Text:'اقتصاد کلان، تحولات بازار، سیاست‌گذاری و پیامدهای اقتصادی برای کسب‌وکار.',expertise2:'مشاوره کسب‌وکار',expertise2Text:'ارزیابی بازار، فرصت‌های تجاری، برنامه‌ریزی و پشتیبانی از تصمیم‌های فرامرزی.',expertise3:'تجارت بین‌الملل',expertise3Text:'هماهنگی تأمین‌کنندگان، مقررات واردات، مستندات و عملیات تجاری بین‌المللی.',expertise4:'صنعت خودرو',expertise4Text:'واردات CBU، مقررات صنعت، لجستیک، مجوزها و بازارهای بین‌المللی خودرو.',insightsKicker:'دیدگاه‌ها',insightsTitle:'فراتر از رزومه؛ تحلیل و ایده.',insightsIntro:'یادداشت‌های کوتاه تحلیلی درباره نیروهای مؤثر بر اقتصاد و بازارهای جهانی.',readInsights:'مطالعه دیدگاه‌ها ↗',insightCategory:'دیدگاه‌های اقتصادی',featuredInsight:'از سیاست پولی تا تصمیم‌های بازار.',featuredDesc:'شناخت مسیرهایی که تغییرات اقتصادی را به تصمیم‌های واقعی کسب‌وکار تبدیل می‌کنند.',intelligenceKicker:'داده‌های اقتصادی',intelTitle:'سیگنال‌هایی از بازارهای جهانی.',intelIntro:'نرخ‌های مرجع ارز با تاریخ مشخص و نمودار تاریخی یورو/دلار را ببینید؛ اعداد از منبع خارجی دریافت می‌شوند و نرخ ساختگی نمایش داده نمی‌شود.',openIntelligence:'ورود به داشبورد اقتصادی',referenceRates:'نرخ‌های مرجع',awaitingData:'در حال دریافت داده‌های مرجع…',educationKicker:'تحصیلات',educationTitle:'پایه علمی در اقتصاد.',university:'دانشگاه علامه طباطبایی',bachelor:'کارشناسی اقتصاد',academicTalent:'استعداد درخشان دانشگاه',contactKicker:'ارتباط حرفه‌ای',contactTitle:'فرصت بعدی با یک گفت‌وگو آغاز می‌شود.',contactText:'آماده گفت‌وگو با اقتصاددانان، فعالان کسب‌وکار، پژوهشگران و علاقه‌مندان به همکاری حرفه‌ای هستم.',sendEmail:'ارسال ایمیل',footerNote:'اقتصاد · مشاوره کسب‌وکار · تجارت بین‌الملل',backTop:'بازگشت به بالا ↑',guideButton:'راهنمای پورتفولیو',guideTitle:'راهنمای پورتفولیو',guideHello:'اطلاعات کلیدی درباره سوابق و حوزه‌های کاری را بررسی کنید.',guideQ1:'سابقه کاری چیست؟',guideQ2:'حوزه‌های تخصصی کدام‌اند؟',guideQ3:'چطور ارتباط بگیرم؟',guideA1:'از سال ۲۰۲۴ در تجارت بین‌الملل، واردات خودرو و فعالیت‌های مشاوره‌ای مرتبط حضور داشته‌ام و اکنون کارشناس ارشد بازرگانی بین‌الملل در پیشگام خودرو هستم.',guideA2:'تحلیل اقتصادی، مشاوره کسب‌وکار، تجارت بین‌الملل و صنعت خودرو.',guideA3:'از طریق behradzangi80@gmail.com یا لینکدین linkedin.com/in/behradzangi می‌توانید ارتباط بگیرید.',
+ pageCases:'فعالیت‌ها و تجربه‌های منتخب.',pageCasesIntro:'نگاهی نزدیک‌تر به مسئولیت‌های حرفه‌ای، تجارت فرامرزی و یک دستاورد مستند.',case1Kicker:'مجوزهای تجاری صنعت خودرو',case1Title:'مجوز فروش خودروهای Toyota و BYD',case1Text:'در سال ۲۰۲۶ در فعالیت‌های مرتبط با مجوزهای تجاری مشارکت داشتم و مجوز فروش بیش از ۱۵۰۰ خودروی تویوتا و BYD دریافت شد.',case2Kicker:'عملیات تجارت بین‌الملل',case2Title:'فرایندها و مستندات واردات',case2Text:'هماهنگی اسناد واردات، ثبت سفارش، امور بانکی، ضمانت‌نامه‌ها، فرایندهای گمرکی و مکاتبات با تأمین‌کنندگان خارجی.',case3Kicker:'مشاوره واردات CBU',case3Title:'پشتیبانی از کسب‌وکار فرامرزی خودرو',case3Text:'ارائه مشاوره پاره‌وقت درباره واردات CBU، مجوزهای لازم و ارتباط با شرکای بین‌المللی.',
+ pageInsights:'دیدگاه‌ها و تحلیل‌ها.',pageInsightsIntro:'یادداشت‌های کوتاه تألیفی برای این وب‌سایت؛ این مطالب مقاله علمی داوری‌شده نیستند.',articleDate:'۱۴ آذر ۱۴۰۵',readTime1:'۳ دقیقه مطالعه',readTime2:'۳ دقیقه مطالعه',readTime3:'۲ دقیقه مطالعه',article1Title:'چگونه سیاست پولی بر تصمیم‌های کسب‌وکار اثر می‌گذارد؟',article1Text:'نرخ بهره بر هزینه تأمین مالی، انتظارات تقاضا و برنامه‌های سرمایه‌گذاری اثر می‌گذارد. برای تجارت بین‌الملل، این اثر اغلب غیرمستقیم است: شرایط تأمین مالی تغییر می‌کند، انتظارات ارزی جابه‌جا می‌شود و شرکت‌ها موجودی و قیمت‌گذاری خود را بازبینی می‌کنند. تحلیل اقتصادی مفید فراتر از نرخ اعلامی به کانال‌های اثرگذاری هر صنعت نگاه می‌کند.',article2Title:'مقررات تجاری به‌عنوان متغیر استراتژیک',article2Text:'قوانین واردات می‌توانند زمان تحویل، هزینه‌ها و حتی امکان عرضه محصولات را تعیین کنند. کسب‌وکارها باید مجوزها، گمرک، فرایندهای ارزی و عدم‌قطعیت اجرایی را در برنامه‌ریزی تجاری لحاظ کنند. شناخت مقررات فقط یک وظیفه تطبیقی نیست؛ بخشی از استراتژی است.',article3Title:'اقتصاد واردات خودرو را چه عواملی شکل می‌دهند؟',article3Text:'تصمیم واردات خودرو به تغییرات ارز، هزینه حمل‌ونقل، ظرفیت توزیع، مجوزها و تقاضای داخلی وابسته است. قیمت بین‌المللی به‌تنهایی تصویر کاملی ارائه نمی‌کند؛ هزینه نهایی ورود خودرو همراه با زمان و ریسک رسیدن آن به بازار اهمیت دارد.',articleNote:'این‌ها یادداشت‌های اختصاصی وب‌سایت هستند و به‌عنوان پژوهش علمی یا بازنشر پست‌های لینکدین معرفی نشده‌اند.',
+ pageIntelligence:'تحلیل و داده‌های اقتصادی.',pageIntelligenceIntro:'محیطی ساده برای بررسی داده‌های مرجع ارز. اعداد دارای تاریخ و منبع هستند و قیمت لحظه‌ای معاملات محسوب نمی‌شوند.',referenceInfo:'نرخ‌های مرجع روزانه · منبع: Frankfurter · مبتنی بر داده‌های مرجع بانک مرکزی اروپا در موارد مرتبط',dataLoading:'در حال دریافت داده…',dataUnavailable:'داده‌های مرجع فعلاً در دسترس نیستند. بعداً دوباره تلاش کنید.',dataLatest:'تاریخ داده',range1:'۱ ماه',range3:'۳ ماه',range6:'۶ ماه',retry:'تلاش مجدد',converter:'تبدیل ارز',convertResult:'مبلغ تبدیل‌شده',chartTitle:'یورو / دلار — نرخ مرجع تاریخی',chartSource:'منبع: Frankfurter. نرخ‌های مرجع روزانه؛ ممکن است آخر هفته و تعطیلات بازار در داده‌ها نباشند.',missingData:'در این بازه داده مرجعی موجود نیست.',
+ pageResume:'رزومه حرفه‌ای.',pageResumeIntro:'اقتصاد · مشاوره کسب‌وکار · تجارت بین‌الملل',printResume:'چاپ / ذخیره PDF',resumeSummary:'معرفی حرفه‌ای',resumeProfile:'فارغ‌التحصیل اقتصاد با مدرک MSc in Economics & E-Commerce از دانشگاه علامه طباطبایی (۲۰۲۴–۲۰۲۶). دارای تجربه حرفه‌ای در تجارت بین‌الملل و واردات خودرو از سال ۲۰۲۴، با علاقه به تحلیل بازار، سیاست اقتصادی و استراتژی کسب‌وکار.',resumeExperience:'سوابق حرفه‌ای',resumeEducation:'تحصیلات',resumeTools:'مهارت‌ها و ابزارها',resumeLanguages:'زبان‌ها',resumeHonors:'دستاورد منتخب',resumeAchievement:'دریافت مجوز فروش بیش از ۱۵۰۰ خودروی تویوتا و BYD در سال ۲۰۲۶.',resumeLang:'فارسی (مادری)، انگلیسی (پیشرفته)، آلمانی (متوسط)',resumeSkills:'تجارت بین‌الملل · اسناد واردات · مکاتبات تجاری · تحلیل بازار · Excel · Python · MATLAB · EViews · Stata',resumeJob1:'کارشناس ارشد بازرگانی بین‌الملل — پیشگام خودروی خیری (شهریور ۱۴۰۵ تاکنون)',resumeJob2:'کارشناس بازرگانی بین‌الملل — پیشتاز خودرو جنوب (اردیبهشت تا شهریور ۱۴۰۵)',resumeJob3:'کارشناس بازرگانی بین‌الملل — پارتیان صنعت بم (اردیبهشت ۱۴۰۳ تا اردیبهشت ۱۴۰۵)',resumeJob4:'مشاور بازرگانی بین‌الملل، پاره‌وقت — خودروسازان راین (مهر ۱۴۰۴ تا فروردین ۱۴۰۵)',resumeDegree1:'MSc in Economics & E-Commerce — دانشگاه علامه طباطبایی (۲۰۲۴–۲۰۲۶)',resumeDegree2:'کارشناسی اقتصاد — دانشگاه علامه طباطبایی (۲۰۲۰–۲۰۲۴)'
+ }
+};
+let lang = (localStorage.getItem('behrad-lang') === 'fa') ? 'fa' : 'en';
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+let roleTimer;
+function applyLanguage(newLang){
+ lang=newLang; localStorage.setItem('behrad-lang',lang); document.documentElement.lang=lang; document.documentElement.dir=lang==='fa'?'rtl':'ltr'; document.body.dir=document.documentElement.dir;
+ $$('[data-i18n]').forEach(n => {const t=tr[lang][n.dataset.i18n]; if(t !== undefined) n.textContent=t;});
+ const l=$('#lang-switch');if(l){l.textContent=lang==='en'?'FA':'EN';l.setAttribute('aria-label',lang==='en'?'تغییر زبان به فارسی':'Switch to English');}
+ if($('#type-role')){clearInterval(roleTimer);const roles=lang==='fa'?['تحلیل اقتصادی','مشاوره کسب‌وکار','تجارت بین‌الملل','صنعت خودرو']:['Economic Analysis','Business Advisory','International Trade','Automotive Business'];let idx=0;$('#type-role').textContent=roles[0];if(!document.body.classList.contains('no-motion') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) roleTimer=setInterval(()=>{$('#type-role').textContent=roles[++idx%roles.length]},2900);}
+ $('#guide-answer')?.replaceChildren(); document.title=lang==='fa'?'بهراد زنگی | اقتصاد، کسب‌وکار و تجارت بین‌الملل':'Behrad Zangi | Economics · Business · Trade';
+ window.dispatchEvent(new CustomEvent('site-language',{detail:lang}));
 }
-function resize(){
-  const oldW=width,oldH=height;
-  dpr=Math.min(devicePixelRatio||1,isSmall?1.3:1.65);
-  width=Math.max(document.documentElement.clientWidth,320);
-  height=Math.min(980,Math.max(680,innerHeight+130));
-  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
-  canvas.style.height=height+'px';
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  makeNodes();
-}
-function project(node,time){
-  // Gentle layered field rotation plus cursor-driven camera yaw/pitch.
-  const yaw=(pointer.x-.5)*.50+Math.sin(time*.00009)*.045;
-  const pitch=(pointer.y-.5)*-.32+Math.cos(time*.00011)*.03;
-  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  let x=node.x*cy-node.z*sy;
-  let z=node.x*sy+node.z*cy;
-  const y=node.y*cp-z*sp;
-  z=node.y*sp+z*cp;
-  z+=Math.sin(time*.00024*node.speed+node.phase)*18;
-  const perspective=viewAngle/(viewAngle+z+depth*.67);
-  return {x:width*.50+x*perspective,y:height*.48+y*perspective,
-    scale:perspective,alpha:Math.max(.12,Math.min(1,(perspective-.25)*1.6))};
-}
-function draw(time){
-  if(!active){raf=0;return}
-  // Throttle to ~45 FPS; preserve smooth movement while saving battery.
-  raf=requestAnimationFrame(draw);
-  if(time-last<21)return;
-  last=time;
-  pointer.x+=(pointer.tx-pointer.x)*.055;
-  pointer.y+=(pointer.ty-pointer.y)*.055;
-  ctx.clearRect(0,0,width,height);
-  const projected=nodes.map(n=>project(n,time));
-  // Subtle perspective reference grid (rendered as lines, not a large opaque overlay).
-  const gx=(pointer.x-.5)*26,gy=(pointer.y-.5)*16;
-  ctx.lineWidth=.65;
-  for(let i=-6;i<=6;i++){
-    const sx=width*.5+i*Math.max(width/13,70)+gx;
-    ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx+(sx-width*.5)*.20,height);
-    ctx.strokeStyle='rgba(61,139,218,.026)';ctx.stroke();
-  }
-  for(let i=0;i<10;i++){
-    const yy=i*height/9+gy;
-    ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(width,yy);
-    ctx.strokeStyle='rgba(61,139,218,.023)';ctx.stroke();
-  }
-  for(const [i,j] of edges){
-    const a=projected[i],b=projected[j];
-    const alpha=Math.min(a.alpha,b.alpha)*.22;
-    if(alpha<.02)continue;
-    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-    ctx.strokeStyle=`rgba(76,175,245,${alpha.toFixed(3)})`;
-    ctx.lineWidth=Math.min(1.1,.65*(a.scale+b.scale));ctx.stroke();
-  }
-  for(let i=0;i<nodes.length;i++){
-    const p=projected[i],n=nodes[i];
-    const wave=.78+.22*Math.sin(time*.0012+n.phase);
-    const radius=Math.max(.45,Math.min(3.5,n.r*p.scale*wave));
-    const dx=p.x-pointer.px,dy=p.y-pointer.py;
-    const near=pointer.inside&&dx*dx+dy*dy<155*155;
-    const alpha=Math.min(1,p.alpha*(near?1:.72));
-    if(near){
-      ctx.beginPath();ctx.arc(p.x,p.y,radius*4.5,0,Math.PI*2);
-      ctx.fillStyle=`rgba(61,175,248,${(alpha*.045).toFixed(3)})`;ctx.fill();
-    }
-    ctx.beginPath();ctx.arc(p.x,p.y,radius*(near?1.6:1),0,Math.PI*2);
-    ctx.fillStyle=`rgba(${near?'163,228,255':'101,194,255'},${alpha.toFixed(3)})`;
-    ctx.fill();
-  }
-  if(pointer.inside&&!isSmall){
-    // Cursor energy halo: faint and kept below the content layer.
-    const g=ctx.createRadialGradient(pointer.px,pointer.py,0,pointer.px,pointer.py,170);
-    g.addColorStop(0,'rgba(61,157,240,.065)');g.addColorStop(1,'rgba(61,157,240,0)');
-    ctx.fillStyle=g;ctx.fillRect(pointer.px-170,pointer.py-170,340,340);
-  }
-}
-function start(){if(active&&!raf)raf=requestAnimationFrame(draw)}
-function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
-resize();start();
-if(fine){window.addEventListener('pointermove',e=>{
-  if(e.pointerType==='touch')return;
-  const r=canvas.getBoundingClientRect();
-  const inside=e.clientY>=r.top&&e.clientY<=r.bottom;
-  pointer.inside=inside;
-  pointer.tx=Math.max(0,Math.min(1,e.clientX/Math.max(width,1)));
-  pointer.ty=Math.max(0,Math.min(1,(e.clientY-r.top)/Math.max(height,1)));
-  pointer.px=e.clientX;pointer.py=e.clientY-r.top;
-},{passive:true});
-window.addEventListener('pointerleave',()=>{pointer.inside=false;pointer.tx=pointer.ty=.5});}
-let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{stop();resize();start()},200)},{passive:true});
-document.addEventListener('visibilitychange',()=>{active=!document.hidden;if(active)start();else stop()});
-if('IntersectionObserver' in window){
-  const bgIO=new IntersectionObserver(entries=>{active=entries[0].isIntersecting&&!document.hidden;if(active)start();else stop()},{threshold:0});
-  bgIO.observe($('.hero'));window.addEventListener('pagehide',()=>bgIO.disconnect(),{once:true});
-}
+window.siteTranslations=tr;window.siteLanguage=()=>lang;window.siteSetLanguage=applyLanguage;
+$('#lang-switch')?.addEventListener('click',()=>applyLanguage(lang==='en'?'fa':'en'));
+const menu=$('#mobile-menu'),nav=$('#navigation');menu?.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));});$$('#navigation a').forEach(a=>a.addEventListener('click',()=>{nav?.classList.remove('open');menu?.setAttribute('aria-expanded','false')}));
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(localStorage.getItem('behrad-no-motion')==='1')document.body.classList.add('no-motion');
+$('#motion-toggle')?.addEventListener('click',()=>{document.body.classList.toggle('no-motion');localStorage.setItem('behrad-no-motion',document.body.classList.contains('no-motion')?'1':'0');applyLanguage(lang);});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');io.unobserve(e.target);}}),{threshold:.12});$$('.reveal').forEach(e=>io.observe(e));
+const progress=$('#scroll-progress');window.addEventListener('scroll',()=>{if(progress){const max=document.documentElement.scrollHeight-innerHeight;progress.style.width=(max>0?(scrollY/max*100):0)+'%';}},{passive:true});
+const counterIO=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;counterIO.unobserve(e.target);const target=+e.target.dataset.counter; if(reduce||document.body.classList.contains('no-motion')){e.target.textContent=target.toLocaleString('en-US');return;}const start=performance.now();function tick(now){const t=Math.min((now-start)/1400,1);e.target.textContent=Math.floor(target*(1-(1-t)**3)).toLocaleString('en-US');if(t<1)requestAnimationFrame(tick);}requestAnimationFrame(tick);}),{threshold:.6});$$('[data-counter]').forEach(e=>counterIO.observe(e));
+$$('.expertise-card').forEach(card=>card.addEventListener('pointermove',e=>{const b=card.getBoundingClientRect();card.style.setProperty('--x',((e.clientX-b.left)/b.width*100)+'%');card.style.setProperty('--y',((e.clientY-b.top)/b.height*100)+'%')}));
+$('#guide-launch')?.addEventListener('click',()=>{const p=$('#guide-panel');p.hidden=!p.hidden;});$('#guide-close')?.addEventListener('click',()=>{$('#guide-panel').hidden=true});$$('[data-answer]').forEach(b=>b.addEventListener('click',()=>{$('#guide-answer').textContent=tr[lang]['guideA'+({experience:1,advisory:2,contact:3}[b.dataset.answer])]}));
+// Accessible animated network with no external library or tracking.
+const canvas=$('#network');if(canvas){const ctx=canvas.getContext('2d',{alpha:true});let W=0,H=0,dpr=1,points=[],mouse={x:-1000,y:-1000},running=true;function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);points=Array.from({length:Math.min(75,Math.max(28,Math.round(W*H/18000)))},()=>({x:Math.random()*W,y:Math.random()*H,z:Math.random()*.7+.4,vx:(Math.random()-.5)*.24,vy:(Math.random()-.5)*.24}));}resize();window.addEventListener('resize',resize,{passive:true});window.addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY},{passive:true});function frame(){requestAnimationFrame(frame);const still=reduce||document.body.classList.contains('no-motion')||document.hidden;ctx.clearRect(0,0,W,H);if(still&& !running)return;running=!still;for(let i=0;i<points.length;i++){const a=points[i];if(!still){a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>W)a.vx*=-1;if(a.y<0||a.y>H)a.vy*=-1;}const m=Math.hypot(a.x-mouse.x,a.y-mouse.y),hot=Math.max(0,1-m/170);ctx.fillStyle=`rgba(103,206,251,${.17+hot*.58})`;ctx.beginPath();ctx.arc(a.x,a.y,(1.2+hot*1.6)*a.z,0,Math.PI*2);ctx.fill();for(let j=i+1;j<points.length;j++){const b=points[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<130){ctx.strokeStyle=`rgba(58,149,201,${(1-d/130)*.14})`;ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}}}}
+requestAnimationFrame(frame);}
+async function fetchRates(){const homeFX=$('#home-fx');if(!homeFX)return;try{const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),9000);const r=await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD',{signal:controller.signal});clearTimeout(timeout);if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Number.isFinite(data.rates?.USD))throw Error('invalid data');homeFX.textContent=data.rates.USD.toFixed(4);$('#home-fx-status').textContent=(lang==='fa'?'نرخ مرجع در تاریخ ':'Reference rate dated ')+data.date;}catch(e){homeFX.textContent='—';$('#home-fx-status').textContent=tr[lang].dataUnavailable;}}
+fetchRates();applyLanguage(lang);
 })();
