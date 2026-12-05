@@ -1,20 +1,16 @@
-# Behrad Zangi — Global Markets Edition
+# Behrad Zangi — NEXUS V28
 
-Full bilingual static portfolio with a **faceless**, **logo-free hero illustration** depicting the global economy. English/Persian toggle, responsive navigation and animated orbital display.
+An executive intelligence personal website, redesigned with an interactive dotted 3D globe instead of any portrait, logo, or static hero image. Includes EN/FA switch, career experience, economic insights, business advisory, selected work, reference FX dashboard, and direct contact.
 
-## Deploy
-Upload the **contents** of this folder to the root of your GitHub Pages repository (not the ZIP and not the enclosing folder). GitHub Pages should use `main` / `/(root)`.
+## Deployment
 
-**Important:** uploading a new version does not automatically delete files that existed in older versions. Remove unused legacy files separately if desired.
+Upload all files and folders from this directory into the **root** of the `behradzangi.github.io` GitHub repository on branch `main`; commit changes. Remove legacy image files if desired. GitHub Pages should publish from `main / (root)`.
 
-## Contents
-`index.html`, `styles.css`, `script.js`, `intelligence.html`, `intelligence.js`, `resume.html`, `cases.html`, `insights.html`, `assets/global-intelligence.webp`, `robots.txt`, `sitemap.xml`.
+## Important
 
-## Notes
-- No face or personal monogram appears in the main hero illustration. The header wordmark BZ is kept from the site's established navigation.
-- Historical and latest FX rates are requested from Frankfurter's no-key API, **not real-time market quotes**. If offline or blocked, the site shows an error rather than invented data.
-- The Portfolio guide answers a few prewritten questions and is not an AI assistant.
-- No API keys, paid services or build tools required.
-- The language selection persists locally. A reduced-motion button and the device's motion preference are supported.
-- Article dates reflect drafting for this version on 5 Dec 2026. Do not present them as published elsewhere.
-- If you prefer **only to replace the hero image in an older V26** rather than deploy this complete build, replace the image used by its portrait `<img>` in that version and keep CSS `object-fit:cover; border-radius:50%`. The exact portrait filename in V26 is not available here, so no automatic overwrite can be guaranteed.
+- No API secrets, back end, or build tools needed. Reference exchange rates rely on the public Frankfurter API and may be unavailable due to connectivity. They are **not live trading quotes**.
+- Click FA / EN for RTL Persian and English. Mobile menu collapses under 920 px.
+- Globe rotates and responds to pointer drag. Devices requesting reduced motion receive a static globe.
+- No photograph, person, personal monogram, or logo is in the hero.
+- The independent Website Portfolio Guide is a local FAQ, not a generative AI assistant.
+- Use `python -m http.server 8000` and open `http://localhost:8000` for local preview.
