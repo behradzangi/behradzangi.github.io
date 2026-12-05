@@ -1,19 +1,22 @@
-# Behrad Zangi — NEXUS V29 (layout recovery)
+# Behrad Zangi — CLARITY V30
 
-This package fixes the broken V28 layout shown in screenshots: overlapping header links, collapsed experience rows and a misleading zero achievement count.
+A quieter, more focused version of NEXUS, built on the working V29 site.
 
-## What was changed
-- Unified original V28 base styles and NEXUS theme into **site-v29.css**.
-- Uses new filenames for CSS and JS to avoid browser/GitHub Pages stale-cache mismatches.
-- Hardened desktop, laptop and mobile layouts and hamburger navigation.
-- The 1,500+ verified career highlight remains readable even if animations cannot load.
-- Preserves English/Persian translation, rotating globe, careers, case studies, résumé, insights, market dashboard and contact links.
+## Design changes
+- Fewer main navigation choices (About, Experience, Expertise, Insights); contact is a dedicated button.
+- Simplified hero: one clear positioning statement and one digital globe. Removed four floating orbital text chips.
+- Easier to scan: calmer background, larger whitespace, two-column expertise cards, accessible expandable career timeline.
+- Homepage now prioritizes an introduction, experience, expertise and contacting Behrad. Detailed CV and Economic Intelligence are one click away.
+- No overlapping fixed Portfolio Guide; it is now an optional contact-section button.
+- Preserves English/Persian translation, résumé, case studies, publications, FX dashboard and LinkedIn contact.
 
-## Publishing
-1. Back up your GitHub repository or save the current state via GitHub commit history.
-2. Extract ZIP; upload ALL files directly to repository root, not inside a folder.
-3. Commit changes on `main`; GitHub Pages should serve index.html from repository root.
-4. Check the home page and resume, cases, insights and intelligence pages in both languages and on mobile.
-5. Older unused CSS/JS files may remain in GitHub. They will not be referenced by this version; delete separately if desired.
+## Publish
+Upload **all extracted contents** of this folder to the repository root, then Commit. The file names `site-v30.css` and `site-v30.js` deliberately differ from V29 to avoid cached layout styles. Old unused files can be deleted later.
 
-Note: automated browser rendering was restricted in the authoring environment; source structure and JS syntax were checked, but final deployment must be checked in a real browser.
+## Notes
+The FX dashboard uses daily reference data (not live market trading prices). The site is static and needs no backend. Test both languages and mobile before relying on the live deployment.
+
+
+## V31: Refined globe
+
+The hero illustration is now an interactive geographic globe with subtle land-map dots, limited decorative international data routes, atmospheric glow, and reduced visual noise. Drag horizontally to rotate. Respects the Reduce Motion system preference and the website's motion toggle. Land shapes come from the Natural Earth public-domain low-resolution dataset; route lines are decorative and are not statements about professional clients or operations.
