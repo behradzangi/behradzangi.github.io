@@ -1,16 +1,19 @@
-# Behrad Zangi — NEXUS V28
+# Behrad Zangi — NEXUS V29 (layout recovery)
 
-An executive intelligence personal website, redesigned with an interactive dotted 3D globe instead of any portrait, logo, or static hero image. Includes EN/FA switch, career experience, economic insights, business advisory, selected work, reference FX dashboard, and direct contact.
+This package fixes the broken V28 layout shown in screenshots: overlapping header links, collapsed experience rows and a misleading zero achievement count.
 
-## Deployment
+## What was changed
+- Unified original V28 base styles and NEXUS theme into **site-v29.css**.
+- Uses new filenames for CSS and JS to avoid browser/GitHub Pages stale-cache mismatches.
+- Hardened desktop, laptop and mobile layouts and hamburger navigation.
+- The 1,500+ verified career highlight remains readable even if animations cannot load.
+- Preserves English/Persian translation, rotating globe, careers, case studies, résumé, insights, market dashboard and contact links.
 
-Upload all files and folders from this directory into the **root** of the `behradzangi.github.io` GitHub repository on branch `main`; commit changes. Remove legacy image files if desired. GitHub Pages should publish from `main / (root)`.
+## Publishing
+1. Back up your GitHub repository or save the current state via GitHub commit history.
+2. Extract ZIP; upload ALL files directly to repository root, not inside a folder.
+3. Commit changes on `main`; GitHub Pages should serve index.html from repository root.
+4. Check the home page and resume, cases, insights and intelligence pages in both languages and on mobile.
+5. Older unused CSS/JS files may remain in GitHub. They will not be referenced by this version; delete separately if desired.
 
-## Important
-
-- No API secrets, back end, or build tools needed. Reference exchange rates rely on the public Frankfurter API and may be unavailable due to connectivity. They are **not live trading quotes**.
-- Click FA / EN for RTL Persian and English. Mobile menu collapses under 920 px.
-- Globe rotates and responds to pointer drag. Devices requesting reduced motion receive a static globe.
-- No photograph, person, personal monogram, or logo is in the hero.
-- The independent Website Portfolio Guide is a local FAQ, not a generative AI assistant.
-- Use `python -m http.server 8000` and open `http://localhost:8000` for local preview.
+Note: automated browser rendering was restricted in the authoring environment; source structure and JS syntax were checked, but final deployment must be checked in a real browser.
